@@ -11,6 +11,9 @@ import { take } from './order.js';
 import { SettlementCard } from './card.js';
 import { unit, latLon, eastNorth, dot, norm, cross } from '../planet/geo.js';
 import { GlobeGL } from './globe-gl.js';
+
+// the map's canvases at most two pixels a point: at a phone's three its globe shader and canvases were 2.25 times the size for nothing seen
+const mapDpr = () => Math.min(globalThis.devicePixelRatio || 1, 2);
 import { RIVERS } from '../planet/rivers.js';
 
 // the great rivers as lines of planet directions, mouth to source (from their segments)
@@ -177,7 +180,7 @@ export class GlobeView {
   }
 
   draw(coarse = false) {
-    const cv = this.canvas, dpr = devicePixelRatio || 1;
+    const cv = this.canvas, dpr = mapDpr();
     const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
     if (!W || !H) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -218,7 +221,7 @@ export class GlobeView {
 
   /** The great rivers: lines as wide as the river (at least a fine line), dimmed on the night side. */
   drawRivers(g, W, H) {
-    const rad = Math.min(W, H) * 0.46 * this.zoom, dpr = devicePixelRatio || 1, sun = this.sun?.();
+    const rad = Math.min(W, H) * 0.46 * this.zoom, dpr = mapDpr(), sun = this.sun?.();
     const { c, r, u: up } = this.basis(), cx = W / 2, cy = H / 2;
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const L of riverLines()) {
@@ -243,7 +246,7 @@ export class GlobeView {
   }
 
   drawFaint(g) {
-    const dpr = devicePixelRatio || 1;
+    const dpr = mapDpr();
     for (const s of SITES) {
       if (s.legacy) continue;
       const p = this.project(unit(...PLACED[s.id]));
@@ -256,7 +259,7 @@ export class GlobeView {
   /** The settlements' marks and names over the cached map picture: every name always shown, at a fixed place to the
    *  right of its dot (inside the canvas), overlap allowed; the hovered and the current settlement drawn last. */
   paintMarks() {
-    const cv = this.canvas, W = cv.width, H = cv.height, dpr = devicePixelRatio || 1, sun = this.sun?.();
+    const cv = this.canvas, W = cv.width, H = cv.height, dpr = mapDpr(), sun = this.sun?.();
     const g = cv.getContext('2d');
     const cur = this.here();
     this.marks = [];
@@ -322,7 +325,7 @@ export class GlobeView {
     });
     cv.addEventListener('pointermove', (e) => {
       if (!pinch.has(e.pointerId)) {
-        const rect = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+        const rect = cv.getBoundingClientRect(), dpr = mapDpr();
         const px = (e.clientX - rect.left) * dpr, py = (e.clientY - rect.top) * dpr;
         let h = null, hd = 14 * dpr;
         for (const m of this.marks || []) { const d = Math.hypot(m.p[0] - px, m.p[1] - py); if (d < hd) { hd = d; h = m.S; } }
@@ -382,7 +385,7 @@ export class GlobeView {
   }
 
   click(e) {
-    const rect = this.canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    const rect = this.canvas.getBoundingClientRect(), dpr = mapDpr();
     const px = (e.clientX - rect.left) * dpr, py = (e.clientY - rect.top) * dpr;
     for (const m of this.marks || []) {
       if (Math.hypot(m.p[0] - px, m.p[1] - py) < 14 * dpr) { this.openCard(m); return; }

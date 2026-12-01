@@ -2,6 +2,10 @@
 
 Newest first. What you can visit and what looks better, in plain words.
 
+## v13.2 — the tour flies again; steadier on phones (2026-11-30)
+
+The tour's camera flies over the roofs again: since the eased eye height for stairs it stayed at walking height while its line ran over the town, so it skimmed the ground and passed through walls. On phones the tour's caption no longer shows keyboard keys, and a ⏭ button goes on to the next city in place of the fly button. Phones no longer close the page on travelling, the map or the tour: they keep one settlement built at a time and let the old one go before the next is built, build nothing ahead, never go above the medium picture, and draw the map at two pixels a point at most.
+
 ## v13.1 — camels, llamas, yaks, buffalo and pigs; rooms and lanes not black at night (2026-11-23)
 
 Camels (one hump and two), llamas and alpacas, yaks, water buffalo and pigs join the moving animals, in sixteen settlements (llamas at Machu Picchu, yaks at Lhasa, camels in the caravanserai yards of Chang'an and at Karakorum). A walk through the far ends of twenty more settlements at night found unlit rooms and lanes plain black: under a roof the eye now adapts a little, and a moonless night has slightly more starlight, so walls and doors can be made out. Light bakes renewed for the settlements changed since v12.75.

@@ -306,7 +306,7 @@ Targets on the author's machine (Apple M2, 8 GB). Automatic quality settles ther
 - **Terrain:** chunked quadtree LOD on the sphere, built in workers; ≤ 400 k triangles on screen in flight.
 - **Vegetation and objects:** instanced, LOD, culled on the GPU; ≤ 600 k instances on screen.
 - **Files:** any committed file ≤ 50 MB, no LFS; repository ≤ 500 MB; baked data under `data/`, loaded on demand.
-- **Phone:** the same world at "medium" (half shadow resolution, no GTAO, shorter streaming radius, fewer small objects), ≥ 30 fps.
+- **Phone:** the same world at "medium" at most (half shadow resolution, no GTAO, shorter streaming radius, fewer small objects), ≥ 30 fps; one settlement built at a time, the old one let go before the next is built, nothing built ahead (`World.lean`), the map at two pixels a point at most.
 
 `tools/budget.mjs` measures the load. Frame times cannot be measured headless (Chromium's WebGPU there is software), so the frame is measured in two ways: `tools/geo-budget.mjs` builds every settlement in Node and counts what memory and upload depend on — vertex data on the GPU, instances, meshes, build time — and `npm test` fails when a settlement exceeds its limits; `?bench` runs a fixed route on the author's machine (Suzhou pond turning, Florence walking, high flight) and reports fps, the worst 5% of frames, JavaScript time, draw calls, triangles, memory and hitches (`src/engine/bench.js`). `?perf` shows a panel with switches that turn one part of the picture off at a time.
 

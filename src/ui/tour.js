@@ -2,8 +2,8 @@
 // good hour of its day: the arrival view held for a few seconds under a caption (name, time, one sentence),
 // a short stroll forward at eye height by whichever way is clear, then the free camera lifts off from the
 // walker's own eye (from rest, first straight up) and flies one even turn round the town, near its roofs.
-// The mouse looks about (the view comes back by itself), Space or a tap pauses, R goes on to the next, and
-// a walking key, the stick or Esc hands the place over to the visitor where the camera is.
+// The mouse looks about (the view comes back by itself), Space or a tap pauses, R (on a touch screen the
+// ⏭ button) goes on to the next, and a walking key, the stick or Esc hands the place over where the camera is.
 import { footing, move, EYE } from '../core/walk.js';
 import { ARRIVALS } from '../planet/arrivals.js';
 import { BUILT } from '../planet/relief.js';
@@ -79,7 +79,8 @@ export class Tour {
     const h = document.createElement('b'); h.textContent = tr(S.site.name);
     const e = document.createElement('span'); e.textContent = era(S.site.era);
     const p = document.createElement('p'); p.textContent = first;
-    const k = document.createElement('small'); k.textContent = t(this.paused ? 'tour-paused' : 'tour-keys');
+    const k = document.createElement('small'); const touch = this.controls.touch;
+    k.textContent = t(this.paused ? (touch ? 'tour-paused-touch' : 'tour-paused') : (touch ? 'tour-touch' : 'tour-keys'));
     if (plain) el.append(h, e, p); else el.append(h, e, p, k);
     el.hidden = false; void el.offsetWidth; el.classList.add('on');
     if (!this.paused) this.capT = setTimeout(() => this.caption(null), keys ? 4000 : 9000);
@@ -390,7 +391,7 @@ export class Tour {
     C.yaw = wrap(L.yaw + this.oy); C.pitch = clamp(L.pitch + this.op, -1.2, 1.2);
     if (this.pp && dt > 0) { this.vel = { x: (x - this.pp.x) / dt, y: (y - this.pp.y) / dt, z: (z - this.pp.z) / dt }; }
     this.pp = { x, y, z };
-    F.x = x; F.z = z; F.y = y - EYE; F.vy = 0; C.vy = 0;
+    F.x = x; F.z = z; F.y = y - EYE; F.vy = 0; C.vy = 0; C.eyeY = F.y; C.eyeV = 0;
     C.apply();
   }
 

@@ -41,7 +41,11 @@ let started; const startedP = new Promise((r) => { started = r; });
 const QUALITIES = ['high', 'medium', 'low'];
 const storedQuality = (() => { try { const q = JSON.parse(localStorage.getItem('mp.quality') || 'null')?.q; return QUALITIES.includes(q) ? q : null; } catch { return null; } })();
 const askedQuality = [...QUALITIES, 'cinema'].includes(params.get('quality')) ? params.get('quality') : null;
-const settings = { quality: askedQuality || storedQuality || 'high', music: 0.6, sensitivity: 1, timeRuns: true, utc: 14, ...load('mp.time', {}) };
+// a phone (touch only): its tab is killed when it holds too much on the GPU, so it is never above medium (DESIGN §8),
+// keeps one settlement built at a time and builds none ahead (World.lean)
+const PHONE = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+const TOP = PHONE ? 'medium' : 'high';
+const settings = { quality: askedQuality || (PHONE && storedQuality === 'high' ? 'medium' : storedQuality) || TOP, music: 0.6, sensitivity: 1, timeRuns: true, utc: 14, ...load('mp.time', {}) };
 
 function sm(e0, e1, x) { const q = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return q * q * (3 - 2 * q); }
 function load(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return d; } }
@@ -162,6 +166,7 @@ async function main() {
   mark('renderer');
   progress.set('renderer', 1);
   const world = new World(R);
+  world.lean = PHONE;
   world.starting = true;
   await world.init((step, f) => progress.set(step, f, step === 'plans' ? '' : ''));
   // the scene pass made now, so that what loads from here on is compiled as it comes (renderer.js prime)
@@ -619,7 +624,10 @@ async function main() {
   const randomCity = () => { if (busy) return; const S = take(nearest(world.here(controls))); if (S) mapView.go(S); };
   $('map-random').onclick = randomCity;
   // the tour: settlement after settlement, an aerial circuit over each; any input ends it
-  const tour = new Tour({ controls, world, climate, go: (S) => mapView.go(S), onChange: () => { snap = true; } });
+  // (on a touch screen the tour has a next button in place of the fly button, which does nothing meanwhile)
+  const tourBtns = (on) => { if (!controls.touch) return; $('btn-next').hidden = !on; $('btn-fly').hidden = on; if (on) $('btn-cruise').hidden = true; };
+  const tour = new Tour({ controls, world, climate, go: (S) => mapView.go(S), onChange: (on) => { snap = true; tourBtns(on); } });
+  $('btn-next').onclick = (e) => { e.stopPropagation(); if (!busy && tour.active) tour.skip(); };
   $('map-tour').onclick = () => { closePanels(); tour.start(); };
   const minimap = new MiniMap(world, mapView, () => openPanel(mapPanel), () => sunPlanet(climate.utc));
 
@@ -916,7 +924,7 @@ async function main() {
   // without compiling every material again (the pixel ratio, the air's pass, the edge smoothing,
   // the plants' reach) changes now; the rest (the lamps, the shadow maps, the occlusion) with the
   // next visit, which starts at the remembered quality
-  if (!askedQuality && !storedQuality && settings.quality === 'high') {
+  if (!askedQuality && !storedQuality && settings.quality === TOP) {
     // (four seconds and 30 frames at least; on a machine too slow for 30 frames in 15 s, low)
     const t0 = performance.now() + 1500, t1 = t0 + 4000, t2 = t0 + 15000, dts = [];
     measuring = (now, dt) => {
@@ -926,10 +934,10 @@ async function main() {
       if (now < t1 || (dts.length < 30 && now < t2)) return;
       measuring = null;
       dts.sort((a, b) => a - b);
-      const p50 = dts.length < 30 ? Infinity : dts[dts.length >> 1], q = p50 <= 30 ? 'high' : p50 <= 50 ? 'medium' : 'low';
+      const p50 = dts.length < 30 ? Infinity : dts[dts.length >> 1], q = p50 <= 30 ? TOP : p50 <= 50 ? 'medium' : 'low';
       try { localStorage.setItem('mp.quality', JSON.stringify({ q, p50: Number.isFinite(p50) ? +p50.toFixed(1) : null, frames: dts.length, ratio: R.renderer.getPixelRatio(), at: Date.now() })); } catch { /* storage unavailable */ }
       console.info('[memory of civilizations] quality:', q, `(median frame ${p50.toFixed(1)} ms over ${dts.length} frames)`);
-      if (q !== 'high') {
+      if (q !== TOP) {
         R.setQualityLive(q);
         world.flora.scale = world.openFlora.scale = floraScale[q] * (q === 'cinema' ? 1 : RANGE);
         world.flora.dirty = true;

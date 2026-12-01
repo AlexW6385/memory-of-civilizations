@@ -48,7 +48,8 @@ export class Controls {
 
   apply() {
     const c = this.camera;
-    c.position.set(this.feet.x, (this.eyeY ?? this.feet.y) + EYE, this.feet.z);
+    // (the eased eye height is for steps on foot; a free camera, the tour's, stands exactly where it is put)
+    c.position.set(this.feet.x, (this.free ? this.feet.y : (this.eyeY ?? this.feet.y)) + EYE, this.feet.z);
     c.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 

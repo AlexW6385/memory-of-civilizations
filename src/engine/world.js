@@ -473,6 +473,8 @@ export class World {
     // the first start is on (set and cleared by src/main.js): no far views loaded and no
     // open-country plants scattered meanwhile — only what the first view needs
     this.starting = false;
+    // a phone (set by src/main.js): one settlement built at a time, none ahead, the old one let go before the next
+    this.lean = false;
     this.plans = new Map();               // building id → { id, entry, plan, music, site }
     this.anchor = null;                   // { frame, site (a Settlement or null) }
     this.tilt = new THREE.Quaternion();
@@ -640,6 +642,8 @@ export class World {
     const site = S ? this.settlements.find((s) => s.S === S) : null;
     const old = this.kept;
     if (old && old !== site && old !== this.anchor?.site) old.unload();
+    // (a phone builds nothing ahead: two settlements at once on its GPU is what killed the tab, World.lean)
+    if (this.lean) { this.kept = null; this.flora.prefetch(null); return; }
     this.kept = site;
     if (!site || site === this.anchor?.site) { this.flora.prefetch(null); return; }
     const idle = () => new Promise((r) => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 300)));
@@ -693,6 +697,8 @@ export class World {
   get collide() { return this.anchor?.site ? this.anchor.site.collide : this.open; }
 
   setAnchor(frame, site) {
+    // a phone lets go of every other settlement before the next is built, not after (World.lean)
+    if (this.lean && site) for (const s of this.settlements) if (s !== site && s.state !== 'idle') s.unload();
     this.anchor = { frame, site };
     const f = frame;
     ENV.planetO.value.set(f.o[0], f.o[1], f.o[2]);
@@ -916,8 +922,9 @@ export class World {
     // impostors until one leaves it, so that a visit is never interrupted by another's building
     const inside = near[0] && near[0][0] === 0;
     near.forEach(([d, s], i) => {
-      if (d < radius + lift && (i < MAX_BUILT || s === this.anchor?.site) && (!inside || d === 0)) wanted.push(s.load());
-      else if (d > UNLOAD + lift || i > MAX_BUILT) { if (s !== this.anchor?.site && s !== this.kept) s.unload(); }
+      const most = this.lean ? 1 : MAX_BUILT;
+      if (d < radius + lift && (i < most || s === this.anchor?.site) && (!inside || d === 0)) wanted.push(s.load());
+      else if (d > UNLOAD + lift || (this.lean ? i >= most : i > most)) { if (s !== this.anchor?.site && s !== this.kept) s.unload(); }
       // (not during the start, World.starting: the far views come once the arrival is shown)
       if (d < 6000 && !this.starting) s.loadImpostor();
     });

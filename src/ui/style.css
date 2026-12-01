@@ -122,7 +122,7 @@ body.panel-open #btn-mute, body.panel-open #btn-lang, body.panel-open #corner, b
 #touch-btns .icon.on { background: rgba(243, 234, 217, 0.3); }
 #touch-btns { align-items: center; }
 #touch-btns #btn-cruise { width: 46px; height: 46px; }
-#touch-btns #btn-cruise[hidden] { display: none; }
+#touch-btns #btn-cruise[hidden], #touch-btns #btn-next[hidden], #touch-btns #btn-fly[hidden] { display: none; }
 #touch-btns #btn-cruise.on { background: rgba(243, 234, 217, 0.45); transform: scale(1.12); }
 #touch-btns #btn-fly.cruise { box-shadow: 0 0 0 2px rgba(243, 234, 217, 0.7); }
 
