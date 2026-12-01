@@ -545,6 +545,8 @@ export class World {
   async init(onStep = () => {}) {
     // build workers: three on an eight-core machine (the ground has its own four)
     this.builder = new Builder(Math.min(3, Math.max(2, ((navigator.hardwareConcurrency || 4) >> 1) - 1)));
+    // (on a phone the workers are started afresh after every settlement: what each kept of the last one is let go)
+    if (this.lean) this.builder.freshAfter = 1;
     onStep('map', 0);
     const land = await loadLand('data/planet/land.bin');
     onStep('map', 1);
@@ -614,6 +616,8 @@ export class World {
    * without workers by the page when it is idle.
    */
   prefetch(u) {
+    // (not on a phone: every module evaluated ahead stays in memory, the workers' and the page's, World.lean)
+    if (this.lean) return;
     const order = this.settlements.filter((s) => MODULES[s.id] && !s.plansLoaded).map((s) => [World.rimDistance(s, u), s]).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
     if (this.builder?.ok) this.builder.warm(order.map((s) => s.id));
     else this.loadPlansIdle(order);
@@ -698,7 +702,7 @@ export class World {
 
   setAnchor(frame, site) {
     // a phone lets go of every other settlement before the next is built, not after (World.lean)
-    if (this.lean && site) for (const s of this.settlements) if (s !== site && s.state !== 'idle') s.unload();
+    if (this.lean && site) for (const s of this.settlements) if (s !== site && s.state !== 'idle') { s.unload(); this.freedAt = performance.now(); }
     this.anchor = { frame, site };
     const f = frame;
     ENV.planetO.value.set(f.o[0], f.o[1], f.o[2]);

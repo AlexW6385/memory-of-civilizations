@@ -2,6 +2,10 @@
 
 Newest first. What you can visit and what looks better, in plain words.
 
+## v13.3.1 — phones hold less between cities (2026-12-01)
+
+On a phone the last city is let go and given a moment to leave memory before the next is built (on a travel, the tour's next city or the map's Go); the build workers are started afresh after every city, and the other cities' modules are no longer fetched and evaluated ahead in the background (each stayed in memory once loaded).
+
 ## v13.3 — the tour flies through the whole town, low and smooth (2026-12-01)
 
 The tour no longer circles one ring round the centre: after the arrival view it lifts off and flies through the whole town — beside every landmark (turning toward it) and over the densest quarters, in a short order — for up to a hundred seconds in a large city. It flies lower (4 m over the roofs, was 6) and no longer bobs or nods: its height and gaze are planned and smoothed for the whole line before it sets off (the small jolts came from the height catching on each roof and the gaze re-deciding every frame). The walk at eye height before lift-off is gone.

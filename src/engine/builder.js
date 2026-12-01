@@ -121,7 +121,7 @@ export class Builder {
 
   /** Started afresh when idle after FRESH_AFTER settlements (see there). */
   freshen() {
-    if (!this.ok || this.jobs.size || this.built < FRESH_AFTER) return;
+    if (!this.ok || this.jobs.size || this.built < (this.freshAfter ?? FRESH_AFTER)) return;
     this.built = 0;
     for (const w of this.workers) w.terminate();
     this.spawn();

@@ -333,10 +333,20 @@ async function main() {
     frameOnce(0);
     await nextFrame();
   };
+  // a phone, having just let go of the last settlement (World.lean): a moment for its memory to be given
+  // back (the buffers destroyed once the GPU is done with them, the page's garbage collected) before the
+  // next is built, so that the two never stand in memory together
+  const breathe = async () => {
+    if (!world.lean || !(performance.now() - (world.freedAt ?? -1e9) < 200)) return;
+    world.builder?.freshen?.();
+    await nextFrame(); await nextFrame();
+    await new Promise((r) => setTimeout(r, 600));
+  };
   // to a building's entrance: into its settlement's frame
   const goTo = async (rec, report) => {
     const site = rec.site;
     world.setAnchor(site.S.frame, site);
+    await breathe();
     const [x, y, z, yaw] = world.entrance(rec.plan);
     controls.feet = { x, y, z }; controls.yaw = yaw; controls.pitch = 0.04;
     world.tilt.identity();
@@ -377,6 +387,7 @@ async function main() {
     // waits below, and would otherwise carry the visitor out into the open country's frame)
     const inFrame = () => { world.setAnchor(site.S.frame, site); world.tilt.identity(); };
     inFrame();
+    await breathe();
     const [lx, lz] = site.S.local.center;
     // the settlement's chosen arrival (src/planet/arrivals.js): exactly there, facing its view
     const A = ARRIVALS[site.id];
