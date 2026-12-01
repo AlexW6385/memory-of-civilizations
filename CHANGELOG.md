@@ -2,6 +2,10 @@
 
 Newest first. What you can visit and what looks better, in plain words.
 
+## v13.2.1 — leaving the tour keeps the hour (2026-12-01)
+
+Ending the tour no longer snaps the sky back to the hour you had before it: the hour shown stays, and time goes on from there if it was running. (Leaving it in the air no longer drops the camera either; that was fixed in v13.2.)
+
 ## v13.2 — the tour flies again; steadier on phones (2026-11-30)
 
 The tour's camera flies over the roofs again: since the eased eye height for stairs it stayed at walking height while its line ran over the town, so it skimmed the ground and passed through walls. On phones the tour's caption no longer shows keyboard keys, and a ⏭ button goes on to the next city in place of the fly button. Phones no longer close the page on travelling, the map or the tour: they keep one settlement built at a time and let the old one go before the next is built, build nothing ahead, never go above the medium picture, and draw the map at two pixels a point at most.

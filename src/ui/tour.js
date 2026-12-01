@@ -115,7 +115,9 @@ export class Tour {
     if (!this.active) return;
     this.active = false; this.leg?.done?.(); this.leg = null; this.runId++;
     this.paused = false; this.caption(null);
-    if (this.climate && this.clock) { this.climate.utc = this.clock.utc; this.climate.setTime(this.clock.mode); }
+    // the hour shown stays (the visitor's own hour coming back was a sudden jump of day and night); only how
+    // time runs comes back: it goes on from here if it was running, or holds here
+    if (this.climate && this.clock) this.climate.setTime(this.clock.mode === 'cycle' ? 'cycle' : 'held');
     for (const t of INPUTS) removeEventListener(t, this._stop, true);
     const C = this.controls;
     this.land();
