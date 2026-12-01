@@ -2,6 +2,10 @@
 
 Newest first. What you can visit and what looks better, in plain words.
 
+## v13.3 — the tour flies through the whole town, low and smooth (2026-12-01)
+
+The tour no longer circles one ring round the centre: after the arrival view it lifts off and flies through the whole town — beside every landmark (turning toward it) and over the densest quarters, in a short order — for up to a hundred seconds in a large city. It flies lower (4 m over the roofs, was 6) and no longer bobs or nods: its height and gaze are planned and smoothed for the whole line before it sets off (the small jolts came from the height catching on each roof and the gaze re-deciding every frame). The walk at eye height before lift-off is gone.
+
 ## v13.2.1 — leaving the tour keeps the hour (2026-12-01)
 
 Ending the tour no longer snaps the sky back to the hour you had before it: the hour shown stays, and time goes on from there if it was running. (Leaving it in the air no longer drops the camera either; that was fixed in v13.2.)

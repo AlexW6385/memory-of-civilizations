@@ -1,10 +1,11 @@
-// The tour: one click and the visitor is carried from settlement to settlement, about a minute in each, at a
+// The tour: one click and the visitor is carried from settlement to settlement, a minute or so in each, at a
 // good hour of its day: the arrival view held for a few seconds under a caption (name, time, one sentence),
-// a short stroll forward at eye height by whichever way is clear, then the free camera lifts off from the
-// walker's own eye (from rest, first straight up) and flies one even turn round the town, near its roofs.
+// then the free camera lifts off from the walker's own eye (from rest, first up) and flies low over the
+// roofs through the whole town — past every landmark and through its densest quarters, in a short order —
+// its height and gaze planned for the whole line beforehand and smoothed, so that it neither bobs nor nods.
 // The mouse looks about (the view comes back by itself), Space or a tap pauses, R (on a touch screen the
 // ⏭ button) goes on to the next, and a walking key, the stick or Esc hands the place over where the camera is.
-import { footing, move, EYE } from '../core/walk.js';
+import { footing, EYE } from '../core/walk.js';
 import { ARRIVALS } from '../planet/arrivals.js';
 import { BUILT } from '../planet/relief.js';
 import { nearest, take, visit } from './order.js';
@@ -15,10 +16,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);       // the camera looks along (-sin yaw, -cos yaw)
 const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-const HOLD = 3, WALK = 7, RISE = 8, FLY = 44;        // seconds: the arrival view, the stroll, the climb, the flight (about a minute in all)
+const HOLD = 3, RISE = 6, FLY = 50, FLY_MAX = 100;    // seconds: the arrival view, the climb, the flight (longer for a larger town, at most FLY_MAX)
+const V_MIN = 6, V_MAX = 10;                         // m/s along the line
 const INPUTS = ['keydown', 'pointerdown', 'mousemove'];
 const TAKE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-const CLEAR = 6;                                      // m the camera keeps above the ground and buildings
+const CLEAR = 4;                                      // m the camera keeps above the ground and buildings
 
 export class Tour {
   /**
@@ -166,29 +168,6 @@ export class Tour {
     if (id === this.runId) this.stop();
   }
 
-  /** The clearest way on foot from F straight along `yaw` or a few degrees to a side: { dir (offset from yaw, rad), far (m walked before stopped, of 12) }. */
-  way(F, yaw, was) {
-    const C = this.controls.collide;
-    let best = { dir: 0, far: -1, score: -1e9 };
-    for (const d of [0, 0.12, -0.12, 0.24, -0.24]) {
-      const a = yaw + d, ux = -Math.sin(a), uz = -Math.cos(a), P = { x: F.x, y: F.y, z: F.z, vy: 0 };
-      let far = 0;
-      try {
-        for (let i = 0; i < 48; i++) {
-          const x0 = P.x, z0 = P.z;
-          move(P, ux * 0.25, uz * 0.25, 1 / 60, C);
-          const adv = (P.x - x0) * ux + (P.z - z0) * uz;
-          if (adv < 0.12 || Math.abs(P.y - F.y) > 3) break;
-          far += adv;
-        }
-      } catch { /* this way is not tried */ }
-      // (the straighter the better; not straight back into the way just found shut)
-      const score = far - 3.5 * Math.abs(d) - (was !== undefined && Math.abs(d - was) < 0.05 ? 4 : 0);
-      if (score > best.score) best = { dir: d, far, score };
-    }
-    return best;
-  }
-
   /** The height of the highest ground or building top under (x, z) in the settlement's frame. */
   ground(x, z) {
     const C = this.controls.collide;
@@ -198,85 +177,172 @@ export class Tour {
     return t;
   }
 
-  /** The leg for S: hold the arrival view, lift off, fly a low route over the whole town. */
+  /** The leg for S: hold the arrival view, then lift off and fly through the town. */
   begin(S) {
     const id = S.site.id;
     window.__tourLeg = id;   // (read by the promo recorder)
     const R = clamp(S.radius || 150, 60, 380);
     const A = ARRIVALS[id] || [0, null, 60, 0, 0.1];
-    const ax = A[0], az = A[2], ayaw = A[3], apitch = A[4];
-    // the landmark: where the arrival's line of sight comes closest to the centre (if that is near it), else the centre
-    const dx = -Math.sin(ayaw), dz = -Math.cos(ayaw);
-    const t = Math.max(0, -(ax * dx + az * dz));
-    let tx = ax + dx * t, tz = az + dz * t;
-    if (Math.hypot(tx, tz) > 0.35 * R) { tx = 0; tz = 0; }
-    const ty = this.ground(tx, tz) + 0.1 * R;
-    this.arrival = { site: world_site(this.world), x: ax, y: A[1], z: az, yaw: ayaw, pitch: apitch };
-    this.leg = { site: world_site(this.world), t: 0, R, tx, ty, tz, lift: 0, liftV: 0, start: null, s: 0 };
+    this.arrival = { site: world_site(this.world), x: A[0], y: A[1], z: A[2], yaw: A[3], pitch: A[4] };
+    this.leg = { site: world_site(this.world), t: 0, R, lift: 0, liftV: 0, start: null, s: 0 };
   }
 
-  /** Plans the flight of leg L from (fromX, fromZ): its line (X, Z at even spacing) and heights (Y). */
-  plan(L, fromX, fromZ) {
-    // the line: out from where the camera stands onto a ring at about 0.32 R and once round the town on it,
-    // evenly: near enough that the streets and the people in them are seen
-    const { R, tx, tz } = L;
-    const rr = clamp(0.32 * R, 40, 125), a0 = Math.atan2(fromX - tx, fromZ - tz);
-    const r0 = clamp(Math.hypot(fromX - tx, fromZ - tz), 0, rr * 1.6);
-    const pts = [[fromX, fromZ]];
-    for (let k = 1; k <= 14; k++) {
-      const u = k / 14, a = a0 + u * Math.PI * 2.25, r = r0 + (rr - r0) * ease(Math.min(1, u * 3.5));
-      pts.push([tx + Math.sin(a) * r, tz + Math.cos(a) * r]);
+  /**
+   * The places the flight passes, in the settlement's frame: every landmark (from its top field's bounds),
+   * then the town's densest quarters (built mass on a coarse grid, the heaviest cells first, kept apart),
+   * within the settlement's disc: [{ x, z, w, land, r }].
+   */
+  sights(L) {
+    const site = L.site, C = this.controls.collide, R = L.R;
+    const terr = (x, z) => { try { return C.terrain(x, z); } catch { return 0; } };
+    const marks = [];
+    for (const rec of site?.parts || []) {
+      const T = rec.built?.colliders?.tops;
+      if (!T || rec.music == null) continue;   // (a landmark carries its music; the town's tiles do not)
+      const x0 = T.x0, z0 = T.z0, x1 = T.x0 + T.w * T.res, z1 = T.z0 + T.h * T.res, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      if (Math.hypot(x, z) > R * 1.1) continue;
+      let top = -Infinity;
+      for (let k = 0; k < T.data.length; k += 7) if (T.data[k] > top) top = T.data[k];
+      marks.push({ x, z, w: 1e6, land: true, r: Math.min(60, Math.hypot(x1 - x0, z1 - z0) / 2), top: Number.isFinite(top) ? top : terr(x, z) + 10 });
     }
-    // centripetal Catmull-Rom through them, resampled at even spacing
-    const dense = [];
-    const ext = [[2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1]], ...pts, [2 * pts.at(-1)[0] - pts.at(-2)[0], 2 * pts.at(-1)[1] - pts.at(-2)[1]]];
-    for (let i = 1; i < ext.length - 2; i++) crSeg(ext[i - 1], ext[i], ext[i + 1], ext[i + 2], 40, dense);
-    dense.push(pts.at(-1));
-    const STEP = 2, X = [dense[0][0]], Z = [dense[0][1]];
-    let acc = 0;
-    for (let i = 1; i < dense.length; i++) {
-      let [px, pz] = dense[i - 1]; const [qx, qz] = dense[i];
-      let seg = Math.hypot(qx - px, qz - pz);
-      while (acc + seg >= STEP) {
-        const k = (STEP - acc) / seg;
-        px += (qx - px) * k; pz += (qz - pz) * k; seg = Math.hypot(qx - px, qz - pz); acc = 0;
-        X.push(px); Z.push(pz);
+    // built mass: cells of G m, each the count of 6 m samples standing 2 m or more above the open ground
+    const G = clamp(R / 5, 24, 60), mass = new Map();
+    for (const T of C.tops || []) {
+      const k = Math.max(1, Math.round(6 / T.res));
+      for (let j = 0; j < T.h; j += k) for (let i = 0; i < T.w; i += k) {
+        const h = T.data[j * T.w + i];
+        if (h === -Infinity) continue;
+        const x = T.x0 + (i + 0.5) * T.res, z = T.z0 + (j + 0.5) * T.res;
+        if (Math.hypot(x, z) > R || h - terr(x, z) < 2) continue;
+        const key = Math.floor(x / G) + ',' + Math.floor(z / G), m = mass.get(key) || { n: 0, x: 0, z: 0 };
+        m.n++; m.x += x; m.z += z; mass.set(key, m);
       }
-      acc += seg;
     }
-    const M = X.length;
-    // altitude: sample the ground and buildings densely along the path and 6 m to each side, take the upper
-    // envelope (max over +-12 m), add clearance, then shape it with limited climb/descent slopes and a smoothing
-    // that never goes below the envelope (limit, average, re-max, repeated)
-    const base = 10;
+    const cells = [...mass.values()].map((m) => ({ x: m.x / m.n, z: m.z / m.n, w: m.n })).sort((a, b) => b.w - a.w);
+    const sep = clamp(R * 0.3, 40, 110), want = clamp(Math.round(R / 28), 4, 10);
+    const out = marks.slice();
+    // landmarks close together are one stop
+    for (let i = out.length - 1; i >= 0; i--) for (let j = 0; j < i; j++) if (Math.hypot(out[i].x - out[j].x, out[i].z - out[j].z) < sep * 0.5) { out.splice(i, 1); break; }
+    const minW = (cells[0]?.w || 0) * 0.15;
+    for (const c of cells) {
+      if (out.length >= want + marks.length || c.w < minW) break;
+      if (out.every((o) => Math.hypot(o.x - c.x, o.z - c.z) >= sep)) out.push(c);
+    }
+    return out;
+  }
+
+  /** The stops in a short order from (fx, fz): nearest first, then untangled (2-opt, the start fixed). */
+  order(P, fx, fz) {
+    const left = P.slice(), path = [];
+    let x = fx, z = fz;
+    while (left.length) {
+      let b = 0;
+      for (let i = 1; i < left.length; i++) if (Math.hypot(left[i].x - x, left[i].z - z) < Math.hypot(left[b].x - x, left[b].z - z)) b = i;
+      const p = left.splice(b, 1)[0]; path.push(p); x = p.x; z = p.z;
+    }
+    const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), all = [{ x: fx, z: fz }, ...path];
+    for (let pass = 0, better = true; better && pass < 20; pass++) {
+      better = false;
+      for (let i = 1; i < all.length - 1; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i - 1], b = all[i], c = all[j], e = all[j + 1];
+        const now = d(a, b) + (e ? d(c, e) : 0), then = d(a, c) + (e ? d(b, e) : 0);
+        if (then < now - 0.5) { all.splice(i, j - i + 1, ...all.slice(i, j + 1).reverse()); better = true; }
+      }
+    }
+    return all.slice(1);
+  }
+
+  /** Plans the flight of leg L from (fromX, fromZ): its line (X, Z at even spacing), heights (Y) and gaze (YAW, PITCH). */
+  plan(L, fromX, fromZ) {
+    let stops = this.order(this.sights(L), fromX, fromZ);
+    if (stops.length < 2) {
+      // (nothing found to pass: once round the centre, as before)
+      const r = clamp(0.32 * L.R, 40, 125), a0 = Math.atan2(fromX, fromZ);
+      stops = Array.from({ length: 8 }, (_, k) => ({ x: Math.sin(a0 + (k + 1) * Math.PI / 4) * r, z: Math.cos(a0 + (k + 1) * Math.PI / 4) * r, w: 1 }));
+    }
+    // the line: through the stops (each landmark passed beside, not straight over its top), as a
+    // centripetal Catmull-Rom resampled at even spacing; too long for the time at the top pace, the
+    // lightest stops are left out
+    const STEP = 2;
+    let X, Z;
+    for (;;) {
+      const pts = [[fromX, fromZ]];
+      for (let k = 0; k < stops.length; k++) {
+        const p = stops[k];
+        if (p.land) {
+          const q = stops[k + 1] || p, o = pts.at(-1), dx = q.x - o[0], dz = q.z - o[1], l = Math.hypot(dx, dz) || 1, side = Math.min(p.r + 15, 70);
+          pts.push([p.x - dz / l * side, p.z + dx / l * side]);
+        } else pts.push([p.x, p.z]);
+      }
+      [X, Z] = resample(pts, STEP);
+      if ((X.length - 1) * STEP <= FLY_MAX * V_MAX || stops.length <= 3) break;
+      let lo = 0;
+      for (let i = 1; i < stops.length; i++) if (stops[i].w < stops[lo].w) lo = i;
+      stops.splice(lo, 1);
+    }
+    const M = X.length, total = (M - 1) * STEP;
+    // altitude: the ground and buildings along the line and 6 m to each side, their upper envelope over
+    // ±W, plus clearance; then climbs and descents limited and smoothed (never below the envelope)
     const g = X.map((x, i) => {
       const a = Math.max(0, i - 1), b = Math.min(M - 1, i + 1);
-      const tx = X[b] - X[a], tz = Z[b] - Z[a], l = Math.hypot(tx, tz) || 1, nx = -tz / l * 10, nz = tx / l * 10;
+      const tx = X[b] - X[a], tz = Z[b] - Z[a], l = Math.hypot(tx, tz) || 1, nx = -tz / l * 6, nz = tx / l * 6;
       return Math.max(this.ground(x, Z[i]), this.ground(x + nx, Z[i] + nz), this.ground(x - nx, Z[i] - nz));
     });
-    const W = Math.round(50 / STEP), WA = Math.round(80 / STEP), KC = 0.1, KD = 0.07;   // (wide: the line runs level over the roofs and the lanes between them, climbing only for what really rises)
+    const W = Math.round(12 / STEP), WA = Math.round(36 / STEP), KC = 0.28, KD = 0.2;
     const env = g.map((v, i) => {
       let m = v; for (let j = Math.max(0, i - W); j <= Math.min(M - 1, i + W); j++) m = Math.max(m, g[j]);
       return m + CLEAR;
     });
     let Y = env.slice();
     const limit = () => {
-      for (let i = 1; i < M; i++) Y[i] = Math.max(Y[i], Y[i - 1] - KD * STEP);     // no steeper descent
-      for (let i = M - 2; i >= 0; i--) Y[i] = Math.max(Y[i], Y[i + 1] - KC * STEP); // no steeper climb: start earlier
+      for (let i = 1; i < M; i++) Y[i] = Math.max(Y[i], Y[i - 1] - KD * STEP);
+      for (let i = M - 2; i >= 0; i--) Y[i] = Math.max(Y[i], Y[i + 1] - KC * STEP);
     };
-    for (let pass = 0; pass < 10; pass++) {
+    for (let pass = 0; pass < 12; pass++) {
       limit();
       const Y0 = Y;
       Y = Y0.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - WA); j <= Math.min(M - 1, i + WA); j++) { s += Y0[j]; n++; } return Math.max(s / n, env[i]); });
     }
     limit();
-    Object.assign(L, { X, Z, Y, M, STEP, base });
+    // the kinks left where the line touches the envelope (each a small jolt up or down at flying speed)
+    // smoothed away: the line averaged freely, then any shortfall below the envelope less a margin (the
+    // clearance keeps 2.5 m of it) spread wide and added back as a smooth swell, until there is none
+    const avg = (A, w) => A.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(M - 1, i + w); j++) { s += A[j]; n++; } return s / n; });
+    const KS = Math.round(10 / STEP);
+    for (let pass = 0; pass < 8; pass++) {
+      Y = avg(avg(Y, KS), KS);
+      const short = Y.map((v, i) => Math.max(0, env[i] - 1.5 - v));
+      if (!short.some((v) => v > 0.01)) break;
+      let swell = short.map((_, i) => { let m = 0; for (let j = Math.max(0, i - 2 * KS); j <= Math.min(M - 1, i + 2 * KS); j++) m = Math.max(m, short[j]); return m; });
+      swell = avg(avg(swell, 2 * KS), 2 * KS);
+      Y = Y.map((v, i) => v + swell[i] * 1.15);
+    }
+    // the gaze, worked out for the whole line and then smoothed along it, so that it never nods: ahead
+    // along the line and down to the roofs there, turned toward a landmark while one is near
+    const lands = stops.filter((p) => p.land), LK = 30;
+    let YAW = [], PITCH = [];
+    for (let i = 0; i < M; i++) {
+      const j = Math.min(M - 1, i + Math.round(LK / STEP));
+      let tx = X[j], tz = Z[j], ty = g[j];
+      if (j === i) { const a = Math.max(0, i - 1); tx = X[i] + (X[i] - X[a]) * 10; tz = Z[i] + (Z[i] - Z[a]) * 10; }
+      for (const p of lands) {
+        const d = Math.hypot(p.x - X[i], p.z - Z[i]), k = clamp(1 - (d - p.r) / 70, 0, 1) * 0.75;
+        if (k > 0) { tx += (p.x - tx) * k; tz += (p.z - tz) * k; ty += ((p.top + g[j]) / 2 - ty) * k; }
+      }
+      YAW.push(yawTo(tx - X[i], tz - Z[i]));
+      PITCH.push(clamp(Math.atan2(ty - Y[i], Math.hypot(tx - X[i], tz - Z[i]) || 1), -0.6, -0.08));
+    }
+    for (let i = 1; i < M; i++) YAW[i] = YAW[i - 1] + wrap(YAW[i] - YAW[i - 1]);   // (unwrapped, to be averaged)
+    const smooth = (A, w) => { for (let pass = 0; pass < 3; pass++) { const A0 = A; A = A0.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(M - 1, i + w); j++) { s += A0[j]; n++; } return s / n; }); } return A; };
+    YAW = smooth(YAW, Math.round(32 / STEP)); PITCH = smooth(PITCH, Math.round(32 / STEP));
+    const V = clamp(total / FLY, V_MIN, V_MAX);
+    Object.assign(L, { X, Z, Y, YAW, PITCH, M, STEP, V, fly: total / V });
   }
 
-  /** The route's point at arc length s: [x, z, y]. */
+  /** The route's point at arc length s: [x, z, y, yaw, pitch]. */
   at(L, s) {
-    const f = clamp(s / L.STEP, 0, L.M - 1), i = Math.min(L.M - 2, Math.floor(f)), k = f - i;
-    return [L.X[i] + (L.X[i + 1] - L.X[i]) * k, L.Z[i] + (L.Z[i + 1] - L.Z[i]) * k, L.Y[i] + (L.Y[i + 1] - L.Y[i]) * k];
+    const f = clamp(s / L.STEP, 0, L.M - 1), i = Math.min(L.M - 2, Math.floor(f)), k = f - i, m = (A) => A[i] + (A[i + 1] - A[i]) * k;
+    return [m(L.X), m(L.Z), m(L.Y), m(L.YAW), m(L.PITCH)];
   }
 
   /** Every frame, before the controls: move the camera along the leg. */
@@ -291,105 +357,40 @@ export class Tour {
     dt = Math.min(dt, 0.1);
     // the look about: held while the mouse moves, then eased back to the tour's own view
     if (performance.now() - this.lookedAt > 2500) { const k = Math.exp(-1.6 * dt); this.oy *= k; this.op *= k; }
-    if (!L.b) L.b = { yaw: C.yaw, pitch: C.pitch, x: F.x, z: F.z, w1: HOLD + WALK, still: 0 };
+    if (!L.b) L.b = { yaw: C.yaw, pitch: C.pitch };
     const B = L.b;
-    if (!L.start) {
-      // on foot (the arrival view, then the stroll): the walker's own rules carry it, the tour only leans the stick
-      C.enabled = true;
-      C.yaw = wrap(B.yaw + this.oy); C.pitch = clamp(B.pitch + this.op, -1.2, 1.2);
-    } else if (this.paused) { C.yaw = wrap(L.yaw + this.oy); C.pitch = clamp(L.pitch + this.op, -1.2, 1.2); C.apply(); }
+    if (!L.start) { C.yaw = wrap(B.yaw + this.oy); C.pitch = clamp(B.pitch + this.op, -1.2, 1.2); C.apply(); }
+    else if (this.paused) { C.yaw = wrap(L.yaw + this.oy); C.pitch = clamp(L.pitch + this.op, -1.2, 1.2); C.apply(); }
     if (this.paused) return;
     L.t += dt;
-    const END = B.w1 + RISE + FLY;
-    // the frame changed under us (left the settlement's zone) or the minute is spent: this leg is over
-    if (world_site(this.world) !== L.site || L.t > END) { L.done?.(); return; }
+    // the frame changed under us (left the settlement's zone) or the leg's time is spent: it is over
+    if (world_site(this.world) !== L.site || (L.fly && L.t > HOLD + RISE * 2 / 3 + L.fly)) { L.done?.(); return; }
     if (L.t <= HOLD) return;                         // holding the arrival view (the walker stands there)
-    if (L.t <= B.w1) {
-      // the stroll: straight forward at a slow pace, eased in and out (the way is tried first: straight on,
-      // or a few degrees to a side); where there is no clear way of 4 m, or the walker is stopped, the camera
-      // lifts off from where it stands
-      if (B.dir === undefined) {
-        const way = this.way(F, B.yaw);
-        B.dir = way.dir;
-        if (way.far < 4) { B.w1 = L.t; C.stick.x = C.stick.y = 0; return; }
-        B.w1 = Math.min(B.w1, HOLD + 1.5 + way.far / 1.1);   // (not farther than the way is clear)
-      }
-      if (B.still > 0.5) { B.w1 = L.t; C.stick.x = C.stick.y = 0; return; }
-      const k = Math.min(1, (L.t - HOLD) / 1.5, (B.w1 - L.t) / 1.5), dl = this.oy - B.dir;
-      C.stick.x = Math.sin(dl) * 0.5 * k; C.stick.y = -Math.cos(dl) * 0.5 * k;
-      const moved = Math.hypot(F.x - B.x, F.z - B.z); B.x = F.x; B.z = F.z;
-      B.still = moved < 0.25 * dt && k > 0.5 ? B.still + dt : 0;
-      return;
-    }
-    C.enabled = false; C.stick.x = C.stick.y = 0;
     if (!L.X) this.plan(L, F.x, F.z);
     const total = (L.M - 1) * L.STEP;
     if (!L.start) {
       // the hand-over: the free camera starts exactly where the walker's eye is, looking where it looks
-      L.start = { x: F.x, y: F.y + EYE, z: F.z, yaw: B.yaw, pitch: B.pitch };
-      L.yaw = B.yaw; L.pitch = B.pitch; L.wy = 0; L.wp = 0;
-      L.s0 = Math.min(0.15 * L.R, total * 0.2);
-      const [qx, qz, qy] = this.at(L, L.s0), [rx, rz, ry] = this.at(L, L.s0 + L.STEP);
-      const tl = Math.hypot(rx - qx, rz - qz) || 1;
-      L.V = (total - L.s0) / (FLY + 0.4);
-      L.end = { x: qx, y: qy, z: qz, tx: (rx - qx) / tl, tz: (rz - qz) / tl, ty: (ry - qy) / tl };
-      L.s = L.s0;
+      L.start = { y: F.y + EYE, yaw: B.yaw, pitch: B.pitch };
+      L.yaw = B.yaw; L.pitch = B.pitch;
       C.free = true; this.pp = null; this.vel = null;
     }
-    const S0 = L.start, E = L.end;
-    let x, y, z, look;                               // look: the arc length the gaze aims ahead of
-    const tr = (L.t - B.w1) / RISE;
+    const S0 = L.start, tr = (L.t - HOLD) / RISE;
+    // lift-off: along the line from rest (its pace growing as tr², so it barely moves while low), the height
+    // rising to the line's within the first 60% of the climb; then on along the line at the even pace
+    L.s = tr < 1 ? L.V * RISE * tr * tr * tr / 3 : Math.min(total, L.V * RISE / 3 + L.V * (L.t - HOLD - RISE));
+    let [x, z, y, yaw, pitch] = this.at(L, L.s);
     if (tr < 1) {
-      // lift-off: a Hermite curve that leaves the eye from rest, first straight up, then leaning out and
-      // joining the route at its cruising velocity (time warped by u = t²(2 − t): zero speed at the start)
-      const u = tr * tr * (2 - tr), u2 = u * u, u3 = u2 * u;
-      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-      const m = L.V * RISE;
-      const m0y = 1.3 * (E.y - S0.y);
-      x = h00 * S0.x + h01 * E.x + h11 * m * E.tx;
-      z = h00 * S0.z + h01 * E.z + h11 * m * E.tz;
-      y = h00 * S0.y + h10 * m0y + h01 * E.y + h11 * m * E.ty;
-      look = L.s0 * ease(tr);
+      const kh = ease(tr / 0.6), kl = ease(tr);
+      y = S0.y + (y - S0.y) * kh;
+      yaw = S0.yaw + wrap(yaw - S0.yaw) * kl; pitch = S0.pitch + (pitch - S0.pitch) * kl;
     } else {
-      const sm = 1;   // no slowing at the end: the leg flies on at its pace into the fade to the next settlement
-      L.s = Math.min(total, L.s + L.V * sm * dt);
-      [x, z, y] = this.at(L, L.s);
-      look = L.s;
-      // over buildings and rising ground, beyond what the route already clears: lift, rate-limited
-      // (an emergency margin only: the planned line already clears everything, so the small differences
-      // between roofs and lanes never move the camera)
-      const gr = this.ground(x, z);
-      const need = Math.max(0, gr + 3 - y);
-      // critically damped: no jump
-      const w = 0.8, acc = w * w * (need - L.lift) - 2 * w * L.liftV;
+      // an emergency margin only (the line already clears everything): lifted, critically damped
+      const need = Math.max(0, this.ground(x, z) + 1.5 - y);
+      const w = 1.5, acc = w * w * (need - L.lift) - 2 * w * L.liftV;
       L.liftV += acc * dt; L.lift += L.liftV * dt;
       y += Math.max(0, L.lift);
     }
-    // gaze: ahead along the route and down, turned toward the landmark when near it; rate- and
-    // acceleration-limited so it never jerks
-    const lk = clamp(0.2 * L.R, 25, 70);
-    const [gx, gz] = this.at(L, look + lk);
-    let wantYaw = yawTo(gx - x, gz - z), wantPitch = -0.3;
-    const ldx = L.tx - x, ldz = L.tz - z;
-    wantYaw += wrap(yawTo(ldx, ldz) - wantYaw) * 0.35;   // a steady quarter-turn in toward the landmark
-    if (tr < 1) { const k = ease(tr); wantYaw = S0.yaw + wrap(wantYaw - S0.yaw) * k; wantPitch = S0.pitch + (wantPitch - S0.pitch) * k; }
-    // never look into a wall close ahead: raise the gaze over whatever stands within 45 m of it
-    {
-      const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
-      for (const d of [6, 12, 20, 32, 45]) {
-        const req = Math.atan2(this.ground(x + fx * d, z + fz * d) + 3 - y, d);
-        if (req > wantPitch) wantPitch = Math.min(req, 0.35);
-      }
-    }
-    const steer = (cur, vel, want, wrapIt, max) => {
-      const err = wrapIt ? wrap(want - cur) : want - cur;
-      const goal = clamp(err * 1.4, -max, max);
-      vel += clamp(goal - vel, -0.5 * dt, 0.5 * dt);
-      return [cur + vel * dt, vel];
-    };
-    // always rate- and acceleration-limited, from the walker's own view on
-    [L.yaw, L.wy] = steer(L.yaw, L.wy, wantYaw, true, 0.5);
-    [L.pitch, L.wp] = steer(L.pitch, L.wp, wantPitch, false, 0.3);
+    L.yaw = wrap(yaw); L.pitch = pitch;
     C.yaw = wrap(L.yaw + this.oy); C.pitch = clamp(L.pitch + this.op, -1.2, 1.2);
     if (this.pp && dt > 0) { this.vel = { x: (x - this.pp.x) / dt, y: (y - this.pp.y) / dt, z: (z - this.pp.z) / dt }; }
     this.pp = { x, y, z };
@@ -406,6 +407,30 @@ export class Tour {
     C.vel = { x: v.x, z: v.z }; C.vy = C.feet.vy = v.y;
     C.setCruise(true);
   }
+}
+
+/** A centripetal Catmull-Rom line through pts ([x, z]), resampled every STEP m: [X, Z]. */
+function resample(pts, STEP) {
+  pts = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1);
+  const dense = [];
+  if (pts.length < 2) return [[pts[0][0]], [pts[0][1]]];
+  const ext = [[2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1]], ...pts, [2 * pts.at(-1)[0] - pts.at(-2)[0], 2 * pts.at(-1)[1] - pts.at(-2)[1]]];
+  for (let i = 1; i < ext.length - 2; i++) crSeg(ext[i - 1], ext[i], ext[i + 1], ext[i + 2], 40, dense);
+  dense.push(pts.at(-1));
+  const X = [dense[0][0]], Z = [dense[0][1]];
+  let acc = 0;
+  for (let i = 1; i < dense.length; i++) {
+    let [px, pz] = dense[i - 1]; const [qx, qz] = dense[i];
+    let seg = Math.hypot(qx - px, qz - pz);
+    while (acc + seg >= STEP) {
+      const k = (STEP - acc) / seg;
+      px += (qx - px) * k; pz += (qz - pz) * k; seg = Math.hypot(qx - px, qz - pz); acc = 0;
+      X.push(px); Z.push(pz);
+    }
+    acc += seg;
+  }
+  if (X.length < 2) { X.push(pts.at(-1)[0]); Z.push(pts.at(-1)[1]); }
+  return [X, Z];
 }
 
 /** Centripetal Catmull-Rom segment p1→p2 (Barry-Goldman), n samples appended to out. */
