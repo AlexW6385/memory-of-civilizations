@@ -228,27 +228,16 @@ export const PROMO = {
   shots: [
     // low over the lotus, out from behind a Taihu rock: the hall across the pond (the title)
     { site: 'ming-suzhou', kind: 'ground', f: [-1, 2], s: [-2.5, 0.4], u: [-0.6, -0.3], hour: 16.6, t: 4.5 },
-    // up the axis of the great court to the Hall of Supreme Harmony; then the court from the air
+    // up the axis of the great court to the Hall of Supreme Harmony
     { site: 'qing-beijing', kind: 'ground', f: [0, 8], u: [0, 1.2], t: 2.5 },
-    { site: 'qing-beijing', kind: 'fly', a: [-20, 5], cut: true, t: 2.5 },
-    // through the temple court to the Great Wild Goose Pagoda
-    { site: 'tang-changan', kind: 'ground', f: [0, 6], u: [0, 0.5], t: 2.5 },
-    // round the white keep of Himeji over its walls
-    { site: 'edo-himeji', kind: 'fly', a: [-30, -5], d: [150, 140], h: [45, 45], look: 25, t: 2.5 },
-    // with the people on the causeway of Angkor Wat; then the temple in its moat
+    // with the people on the causeway of Angkor Wat
     { site: 'angkor', kind: 'ground', f: [0, 5], u: [0, 0.4], t: 2.5 },
-    { site: 'angkor', kind: 'fly', a: [-25, 0], d: [260, 240], h: [60, 60], cut: true, t: 2.5 },
-    // round the terraces of Borobudur
-    { site: 'borobudur', kind: 'fly', a: [-25, 0], d: [110, 100], h: [30, 30], look: 12, t: 2.5 },
     // low along the water channel to the Taj
     { site: 'mughal-agra', kind: 'ground', f: [0, 10], u: [-0.9, -0.5], t: 3 },
     // out of the Siq before the Treasury
     { site: 'petra', kind: 'ground', f: [0, 6], u: [0, 0.4], pitch: [-0.04, 0.06], t: 3 },
-    // past the workmen before the Great Pyramid; then the pyramid over its field of tombs
+    // past the workmen before the Great Pyramid
     { site: 'giza', kind: 'ground', s: [-4, 4], t: 2.5 },
-    { site: 'giza', kind: 'fly', a: [-40, -15], d: [380, 380], h: [60, 60], look: 50, cut: true, t: 2.5 },
-    // over the rock-cut cross of Bete Giyorgis in its pit
-    { site: 'lalibela', kind: 'ground', f: [0, 5], u: [0, 0.5], pitch: [0, -0.1], t: 2.5 },
     // the Acropolis from the air
     { site: 'athens', kind: 'fly', a: [-35, -5], d: [170, 170], h: [45, 45], look: 10, t: 3 },
     // round the Süleymaniye and its minarets
