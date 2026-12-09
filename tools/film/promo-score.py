@@ -1,5 +1,5 @@
 # The score of the promo (src/ui/film.js, PROMO): one journey west across the world in five parts, a
-# bell struck at each new settlement (54 s). East Asia: plucked pentatonic lines over a drone in D. South and
+# bell struck at each new settlement (43 s). East Asia: plucked pentatonic lines over a drone in D. South and
 # South-East Asia: the drone deepens, bells answer each other. The Near East and Africa: a reed line in
 # the mode with the augmented second. The Mediterranean and Europe: string chords that climb, a pulse
 # under them. The Americas: low drums at night, then the swell and last chord under the end card; the
@@ -11,15 +11,14 @@ import wave, sys
 
 SR = 48000
 # (length, same settlement as the shot before)
-SHOTS = [(4.5, 0), (2.5, 0), (2.5, 0), (3, 0), (3, 0), (2.5, 0),
-         (3, 0), (2.5, 0), (2.5, 0), (2.5, 1), (2.5, 0), (2.5, 1), (3, 0),
+SHOTS = [(4.5, 0), (2.5, 0), (3, 0), (2.5, 0), (2.5, 0), (2.5, 1), (2.5, 0), (2.5, 1), (3, 0),
          (2.5, 0), (2.5, 1), (3, 0), (3, 0), (2.5, 0), (4, 1)]
 STARTS = np.concatenate([[0], np.cumsum([s[0] for s in SHOTS])])
 DUR = float(STARTS[-1])
 ARRIVE = [STARTS[i] for i, s in enumerate(SHOTS) if not s[1]]     # a new settlement begins
 END = STARTS[-2]                                                   # the end card's shot
 # the five parts: East Asia, South Asia, the Near East and Africa, Europe, the Americas
-P = [0, STARTS[2], STARTS[4], STARTS[6], STARTS[15], DUR]
+P = [0, STARTS[1], STARTS[1], STARTS[2], STARTS[11], DUR]   # Suzhou; (no South Asia); Giza; Europe; the Americas
 N = int(SR * DUR)
 rng = np.random.default_rng(23)
 L = np.zeros(N); R = np.zeros(N)
@@ -81,24 +80,30 @@ place(pad([50, 57], P[1] - P[0] + 2, 2.5, 2), P[0], -0.2, 0.32)
 pent = [62, 64, 66, 69, 71, 74, 76, 78, 81]
 phrase = [(0.7, 4), (1.3, 3), (1.7, 2), (2.6, 3), (3.4, 5), (4.6, 6), (5.4, 5), (6.0, 3), (7.2, 4), (7.8, 5), (8.4, 7),
           (9.6, 6), (10.2, 5), (10.8, 3), (12.1, 4), (12.7, 2), (13.4, 3)]
+if P[1] < 8: phrase = phrase[::2]                 # a short part: half the notes
 for t0, k in phrase:
     t0 *= (P[1] - 0.4) / 13.4                      # the phrase fitted to the part
     place(pluck(pent[k] - 12), t0, rng.uniform(-0.5, 0.5), 0.22)
     if k >= 5: place(pluck(pent[k] - 24, 2.8, 0.3), t0, 0.3, 0.1)
 
 # 2. South and South-East Asia: the drone with its fifth and octave, bells calling and answering
-place(pad([38, 45, 50, 57], P[2] - P[1] + 2, 1.5, 2.5, 0.45), P[1], 0.2, 0.36)
-for t0, m in [(P[1] + 0.5, 69), (P[1] + 1.4, 74), (P[1] + 2.3, 72), (P[1] + 3.4, 76), (P[1] + 4.3, 74)]:
+if P[2] > P[1] + 1:
+  place(pad([38, 45, 50, 57], P[2] - P[1] + 2, 1.5, 2.5, 0.45), P[1], 0.2, 0.36)
+for t0, m in ([] if P[2] <= P[1] + 1 else [(P[1] + 0.5, 69), (P[1] + 1.4, 74), (P[1] + 2.3, 72), (P[1] + 3.4, 76), (P[1] + 4.3, 74)]):
     place(bell(m, 4), t0, rng.uniform(-0.6, 0.6), 0.1)
 
 # 3. The Near East and Africa: D Phrygian dominant (D Eb F# G A Bb C), a reed over G minor and D
-place(pad([43, 50, 58], 3.8, 1.0, 1.6), P[2], -0.1, 0.34)
-place(pad([38, 45, 54], P[3] - P[2] - 1.5, 1.2, 1.6), P[2] + 2.8, 0.1, 0.34)
+if P[3] - P[2] < 4:
+    place(pad([43, 50, 58], P[3] - P[2] + 1.5, 0.5, 1.5), P[2], 0, 0.34)
+    line = [(0.3, 4, 0.5), (0.9, 5, 0.4), (1.3, 4, 0.4), (1.7, 2, 0.9)]
+else:
+    place(pad([43, 50, 58], 3.8, 1.0, 1.6), P[2], -0.1, 0.34)
+    place(pad([38, 45, 54], P[3] - P[2] - 1.5, 1.2, 1.6), P[2] + 2.8, 0.1, 0.34)
 mode = [62, 63, 66, 67, 69, 70, 72, 74]
-line = [(0.3, 4, 0.9), (1.2, 5, 0.5), (1.7, 4, 0.5), (2.2, 2, 1.2), (3.5, 1, 0.6), (4.1, 0, 1.6),
+line = line if P[3] - P[2] < 4 else [(0.3, 4, 0.9), (1.2, 5, 0.5), (1.7, 4, 0.5), (2.2, 2, 1.2), (3.5, 1, 0.6), (4.1, 0, 1.6),
         (6.0, 4, 0.8), (6.8, 6, 0.6), (7.4, 7, 1.1), (8.5, 6, 0.5), (9.0, 5, 0.6), (9.6, 4, 0.9)]
 for t0, k, d in line:
-    t0 *= (P[3] - P[2] - 0.6) / 9.6; d *= 0.65   # the line fitted to the part
+    if len(line) > 4: t0 *= (P[3] - P[2] - 0.6) / 9.6; d *= 0.65   # the line fitted to the part
     place(reed(mode[k], d + 0.15), P[2] + t0, -0.25, 0.3)
 
 # 4. The Mediterranean and Europe: G – D/F# – Em – A – Bm – G – A – D, string chords climbing,
@@ -115,12 +120,12 @@ while tp < P[4] - 0.3:
 
 # 5. The Americas: dusk over the terraces, low drums under the fires at night, then the swell
 place(pad([45, 52, 57, 64], 3.5, 1.0, 2.0, 0.4), P[4], 0, 0.32)
-night = STARTS[16]
+night = STARTS[12]
 place(pad([38, 45, 53], 3.5, 0.8, 1.5, 0.2), night, 0, 0.3)
 for k, dt in enumerate([0, 0.75, 1.5, 1.88, 2.25]):
     place(drum(1.6, 52 if k % 2 else 58), night + 0.2 + dt, (-1) ** k * 0.3, 0.42 if k == 0 else 0.3)
-place(pad([50, 57, 62, 66, 69, 76], DUR - STARTS[17] + 0.5, 2.0, 1.4, 0.5), STARTS[17], 0, 0.42)
-place(pad([26, 38], DUR - STARTS[17], 2.0, 1.4), STARTS[17], 0, 0.4)
+place(pad([50, 57, 62, 66, 69, 76], DUR - STARTS[13] + 0.5, 2.0, 1.4, 0.5), STARTS[13], 0, 0.42)
+place(pad([26, 38], DUR - STARTS[13], 2.0, 1.4), STARTS[13], 0, 0.4)
 
 # a bell at each new settlement, the line climbing across the world; the end chord of bells
 rise = [62, 66, 69, 71, 74, 72, 74, 76, 74, 78, 76, 79, 78, 81, 79, 81, 83, 81, 86]

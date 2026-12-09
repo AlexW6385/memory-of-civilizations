@@ -221,21 +221,13 @@ export const PROMO = {
   //   pose    a place given in the settlement's frame, [x, z, yaw, pitch] start → end, the eye `up` over the
   //           floor found there (the highest within `rise` m over the ground: an upper chapel, a podium)
   // `cut`: the second shot of the same settlement (no caption, no dip to black before it).
-  // One journey west across the world, from East Asia to the Americas, the day going on as it goes:
+  // One journey west across the world, from Suzhou by way of Egypt and Europe to the Americas, the day going on as it goes:
   // daylight until Venice, dusk over Machu Picchu, night at Tenochtitlan's fires, sunset over Manhattan.
   // Record with &season=summer (long days, green trees); the score (tools/film/promo-score.py) follows
   // these lengths.
   shots: [
     // low over the lotus, out from behind a Taihu rock: the hall across the pond (the title)
     { site: 'ming-suzhou', kind: 'ground', f: [-1, 2], s: [-2.5, 0.4], u: [-0.6, -0.3], hour: 16.6, t: 4.5 },
-    // up the axis of the great court to the Hall of Supreme Harmony
-    { site: 'qing-beijing', kind: 'ground', f: [0, 8], u: [0, 1.2], t: 2.5 },
-    // with the people on the causeway of Angkor Wat
-    { site: 'angkor', kind: 'ground', f: [0, 5], u: [0, 0.4], t: 2.5 },
-    // low along the water channel to the Taj
-    { site: 'mughal-agra', kind: 'ground', f: [0, 10], u: [-0.9, -0.5], t: 3 },
-    // out of the Siq before the Treasury
-    { site: 'petra', kind: 'ground', f: [0, 6], u: [0, 0.4], pitch: [-0.04, 0.06], t: 3 },
     // past the workmen before the Great Pyramid
     { site: 'giza', kind: 'ground', s: [-4, 4], t: 2.5 },
     // the Acropolis from the air

@@ -4,7 +4,7 @@ Newest first. What you can visit and what looks better, in plain words.
 
 ## v13.3.2 — a new promo film (2026-12-09)
 
-The promo (`?film=promo`) is shot again for v13: one journey west across the world in 54 s, fifteen settlements from Suzhou to New York, the day going on as it goes, from daylight to dusk over Machu Picchu, night at Tenochtitlan's braziers and sunset over Manhattan. A new score in five parts follows it (tools/film/promo-score.py); record it with `&season=summer`.
+The promo (`?film=promo`) is shot again for v13: one journey west across the world in 43 s, eleven settlements from Suzhou by way of Giza and Europe to New York, the day going on as it goes, from daylight to dusk over Machu Picchu, night at Tenochtitlan's braziers and sunset over Manhattan. A new score in five parts follows it (tools/film/promo-score.py); record it with `&season=summer`.
 
 ## v13.3.1 — phones hold less between cities (2026-12-01)
 
