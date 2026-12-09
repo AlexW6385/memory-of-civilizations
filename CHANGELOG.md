@@ -2,6 +2,10 @@
 
 Newest first. What you can visit and what looks better, in plain words.
 
+## v13.3.2 — a new promo film (2026-12-09)
+
+The promo (`?film=promo`) is shot again for v13: one journey west across the world in 71.5 s, nineteen settlements from Suzhou to New York, the day going on as it goes, from daylight to dusk over Machu Picchu, night at Tenochtitlan's braziers and sunset over Manhattan. A new score in five parts follows it (tools/film/promo-score.py); record it with `&season=summer`.
+
 ## v13.3.1 — phones hold less between cities (2026-12-01)
 
 On a phone the last city is let go and given a moment to leave memory before the next is built (on a travel, the tour's next city or the map's Go); the build workers are started afresh after every city, and the other cities' modules are no longer fetched and evaluated ahead in the background (each stayed in memory once loaded).

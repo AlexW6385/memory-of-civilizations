@@ -195,7 +195,7 @@ function overlay(g, film, t, total, W, H) {
 
 
 // ---------------------------------------------------------------------------------------------
-// The promo: one film across many settlements (index.html?film=promo&quality=cinema&capture&weather=clear).
+// The promo: one film across many settlements (index.html?film=promo&quality=cinema&capture&weather=clear&season=summer).
 // A shot names its settlement, the local hour and a kind of move worked out there from the arrival
 // view, the landmark it looks at and the ground (so a shot holds whatever the town's layout):
 //   arrive  the arrival view itself, the camera rising a little as it goes forward
@@ -221,21 +221,38 @@ export const PROMO = {
   //   pose    a place given in the settlement's frame, [x, z, yaw, pitch] start → end, the eye `up` over the
   //           floor found there (the highest within `rise` m over the ground: an upper chapel, a podium)
   // `cut`: the second shot of the same settlement (no caption, no dip to black before it).
+  // One journey west across the world, from East Asia to the Americas, the day going on as it goes:
+  // daylight until Venice, dusk over Machu Picchu, night at Tenochtitlan's fires, sunset over Manhattan.
+  // Record with &season=summer (long days, green trees); the score (tools/film/promo-score.py) follows
+  // these lengths.
   shots: [
     // low over the lotus, out from behind a Taihu rock: the hall across the pond (the title)
     { site: 'ming-suzhou', kind: 'ground', f: [-1, 2], s: [-2.5, 0.4], u: [-0.6, -0.3], hour: 16.6, t: 4.5 },
-    // toward the Iron Pagoda through the market
-    { site: 'song-kaifeng', kind: 'ground', f: [0, 5], u: [0, 0.6], t: 2.5 },
+    // up the axis of the great court to the Hall of Supreme Harmony; then the court from the air
+    { site: 'qing-beijing', kind: 'ground', f: [0, 8], u: [0, 1.2], t: 2.5 },
+    { site: 'qing-beijing', kind: 'fly', a: [-20, 5], cut: true, t: 2.5 },
+    // through the temple court to the Great Wild Goose Pagoda
+    { site: 'tang-changan', kind: 'ground', f: [0, 6], u: [0, 0.5], t: 2.5 },
+    // round the white keep of Himeji over its walls
+    { site: 'edo-himeji', kind: 'fly', a: [-30, -5], d: [150, 140], h: [45, 45], look: 25, t: 2.5 },
     // with the people on the causeway of Angkor Wat; then the temple in its moat
     { site: 'angkor', kind: 'ground', f: [0, 5], u: [0, 0.4], t: 2.5 },
     { site: 'angkor', kind: 'fly', a: [-25, 0], d: [260, 240], h: [60, 60], cut: true, t: 2.5 },
+    // round the terraces of Borobudur
+    { site: 'borobudur', kind: 'fly', a: [-25, 0], d: [110, 100], h: [30, 30], look: 12, t: 2.5 },
     // low along the water channel to the Taj
     { site: 'mughal-agra', kind: 'ground', f: [0, 10], u: [-0.9, -0.5], t: 3 },
+    // out of the Siq before the Treasury
+    { site: 'petra', kind: 'ground', f: [0, 6], u: [0, 0.4], pitch: [-0.04, 0.06], t: 3 },
     // past the workmen before the Great Pyramid; then the pyramid over its field of tombs
     { site: 'giza', kind: 'ground', s: [-4, 4], t: 2.5 },
     { site: 'giza', kind: 'fly', a: [-40, -15], d: [380, 380], h: [60, 60], look: 50, cut: true, t: 2.5 },
+    // over the rock-cut cross of Bete Giyorgis in its pit
+    { site: 'lalibela', kind: 'ground', f: [0, 5], u: [0, 0.5], pitch: [0, -0.1], t: 2.5 },
     // the Acropolis from the air
     { site: 'athens', kind: 'fly', a: [-35, -5], d: [170, 170], h: [45, 45], look: 10, t: 3 },
+    // round the Süleymaniye and its minarets
+    { site: 'ottoman-istanbul', kind: 'fly', a: [-25, 0], d: [160, 150], h: [45, 45], look: 25, t: 2.5 },
     // under the Pantheon's dome, the gaze rising to the oculus; then the dome among the roofs
     { site: 'rome', kind: 'pose', from: [0, -16, Math.PI, 0.15], to: [0, -8, Math.PI, 0.75], rise: 3, t: 2.5 },
     { site: 'rome', kind: 'fly', a: [-20, 20], d: [110, 110], h: [40, 40], look: 14, cut: true, t: 2.5 },
@@ -244,20 +261,16 @@ export const PROMO = {
     { site: 'paris', kind: 'fly', a: [-30, -5], cut: true, t: 2.5 },
     // round the dome over the roofs of Florence
     { site: 'florence', kind: 'fly', a: [-35, -5], t: 3 },
-    // across the Piazza; then the Piazza, the campanile and the lagoon
-    { site: 'venice', kind: 'ground', s: [-3.5, 3.5], t: 2.5 },
-    { site: 'venice', kind: 'fly', a: [-30, -5], cut: true, t: 2.5 },
-    // over the heads of the crowd toward St Peter's; then the square, the colonnades and the city
-    { site: 'baroque-rome', kind: 'ground', f: [0, 10], u: [0.7, 1.0], t: 2.5 },
-    { site: 'baroque-rome', kind: 'fly', a: [-12, 12], d: [300, 300], h: [80, 80], look: 30, cut: true, t: 2.5 },
-    // toward the garden front of Versailles; then the palace over its parterres
-    { site: 'versailles', kind: 'ground', f: [0, 8], u: [0.5, 0.8], t: 2.5 },
-    { site: 'versailles', kind: 'fly', a: [-10, 10], h: [55, 55], cut: true, t: 2.5 },
-    // on Westminster Bridge
-    { site: 'london', kind: 'ground', f: [0, 5], u: [0, 0.5], t: 3 },
-    // the gaze climbing the street's walls to the Chrysler Building; then the towers of Manhattan (the end card)
-    { site: 'new-york', kind: 'ground', f: [0, 3], pitch: [-0.35, 0.1], t: 2.5 },
-    { site: 'new-york', kind: 'fly', a: [-40, -15], d: [330, 330], h: [150, 150], look: 120, cut: true, t: 3.5 },
+    // across the Piazza in the low sun; then the Piazza, the campanile and the lagoon
+    { site: 'venice', kind: 'ground', s: [-3.5, 3.5], hour: 18.5, t: 2.5 },
+    { site: 'venice', kind: 'fly', a: [-30, -5], hour: 18.5, cut: true, t: 2.5 },
+    // over the terraces of Machu Picchu toward the peaks
+    { site: 'machu-picchu', kind: 'fly', a: [-30, -10], d: [180, 170], h: [70, 70], look: 10, hour: 16.8, t: 3 },
+    // night: toward the Templo Mayor between the braziers, under the stars
+    { site: 'tenochtitlan', kind: 'ground', f: [0, 6], u: [0, 0.4], hour: 20.6, t: 3 },
+    // the gaze climbing the street's walls to the Chrysler Building at sunset; then the towers of Manhattan (the end card)
+    { site: 'new-york', kind: 'ground', f: [0, 3], pitch: [-0.35, 0.1], hour: 18.4, t: 2.5 },
+    { site: 'new-york', kind: 'fly', a: [-40, -15], d: [330, 330], h: [150, 150], look: 120, hour: 18.4, cut: true, t: 4 },
   ],
 };
 
